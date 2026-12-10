@@ -1,0 +1,3 @@
+// ANTES: const API = "http://localhost:8000/api";
+// DESPUES V12 - Funciona en localhost y en servidor:
+const API = window.location.hostname === "localhost" ? "http://localhost:8000/api" : "/api";
