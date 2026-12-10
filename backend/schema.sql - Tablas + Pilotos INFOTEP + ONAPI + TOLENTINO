@@ -1,0 +1,92 @@
+-- BASA94 V12 - Schema - CCRD / CGR / NOBACI / NICSP
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE TABLE IF NOT EXISTS entidades (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  codigo VARCHAR(30) UNIQUE NOT NULL,
+  nombre VARCHAR(255) NOT NULL,
+  rnc VARCHAR(20) NOT NULL,
+  periodo_alcance VARCHAR(50) NOT NULL,
+  tipo_auditoria VARCHAR(150) NOT NULL,
+  normativa_compras VARCHAR(100) NOT NULL,
+  presupuesto_auditado NUMERIC(18,2) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS procesos_compra (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entidad_id UUID REFERENCES entidades(id),
+  codigo_secp VARCHAR(80) UNIQUE NOT NULL,
+  objeto_contrato TEXT NOT NULL,
+  codigo_unspsc VARCHAR(20) NOT NULL,
+  modalidad VARCHAR(80) NOT NULL,
+  monto_estimado NUMERIC(18,2) NOT NULL,
+  monto_adjudicado NUMERIC(18,2) NOT NULL,
+  proveedor_rnc VARCHAR(20) NOT NULL,
+  proveedor_nombre VARCHAR(255) NOT NULL,
+  fecha_convocatoria DATE NOT NULL,
+  fecha_adjudicacion DATE NOT NULL,
+  garantia_vigente BOOLEAN DEFAULT TRUE,
+  acta_recepcion_firmada BOOLEAN DEFAULT TRUE,
+  registro_contable_nicsp VARCHAR(80) NOT NULL,
+  hash_evidencia VARCHAR(64)
+);
+CREATE TABLE IF NOT EXISTS nomina_remuneraciones (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entidad_id UUID REFERENCES entidades(id),
+  periodo_mes VARCHAR(20) NOT NULL,
+  cedula_hash VARCHAR(64) NOT NULL,
+  cargo VARCHAR(150) NOT NULL,
+  tipo_nomina VARCHAR(50) NOT NULL,
+  salario_bruto NUMERIC(15,2) NOT NULL,
+  aportes_tss NUMERIC(15,2) NOT NULL,
+  impuesto_isr NUMERIC(15,2) NOT NULL,
+  asistencia_biometrica BOOLEAN DEFAULT TRUE,
+  cruce_multiempleo_estado BOOLEAN DEFAULT FALSE
+);
+CREATE TABLE IF NOT EXISTS evaluacion_nobaci (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entidad_id UUID REFERENCES entidades(id),
+  componente VARCHAR(100) NOT NULL,
+  codigo_norma VARCHAR(30) NOT NULL,
+  puntaje_madurez NUMERIC(5,2) NOT NULL,
+  observacion TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hallazgos_auditoria (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entidad_id UUID REFERENCES entidades(id),
+  codigo_hallazgo VARCHAR(30) NOT NULL,
+  area VARCHAR(80) NOT NULL,
+  nivel_riesgo VARCHAR(20) NOT NULL,
+  titulo VARCHAR(255) NOT NULL,
+  condicion TEXT NOT NULL,
+  criterio TEXT NOT NULL,
+  causa TEXT NOT NULL,
+  efecto TEXT NOT NULL,
+  impacto_financiero NUMERIC(18,2) DEFAULT 0,
+  estado_workflow VARCHAR(30) DEFAULT 'BORRADOR',
+  hash_papel_trabajo VARCHAR(64) NOT NULL
+);
+
+-- PILOTOS
+INSERT INTO entidades (codigo,nombre,rnc,periodo_alcance,tipo_auditoria,normativa_compras,presupuesto_auditado) VALUES
+('INFOTEP','Instituto Nacional de Formacion Tecnico Profesional (INFOTEP)','401000000','2021-2022','Auditoria Especializada Compras + Remuneracion','Ley 340-06','1250000000'),
+('ONAPI','Oficina Nacional de la Propiedad Industrial (ONAPI)','401000001','2021-2023','Auditoria Especializada Compras y Contrataciones Bienes, Servicios y Obras + Remuneracion','Ley 340-06 / Transicion Ley 47-25','850000000'),
+('HOSP-TOLENTINO','Hospital General de Especialidades Dr. Mario Tolentino Dipp','401000002','2024-2025','Auditoria de Cumplimiento','Ley 340-06 / Ley 47-25 + Decreto 52-26','2100000000')
+ON CONFLICT (codigo) DO NOTHING;
+
+-- Datos ejemplo ONAPI para probar fraccionamiento
+INSERT INTO procesos_compra (entidad_id,codigo_secp,objeto_contrato,codigo_unspsc,modalidad,monto_estimado,monto_adjudicado,proveedor_rnc,proveedor_nombre,fecha_convocatoria,fecha_adjudicacion,garantia_vigente,acta_recepcion_firmada,registro_contable_nicsp,hash_evidencia)
+SELECT id,'ONAPI-2022-001','Toner impresoras','44103100','Contratacion Menor',50000,49999,'131123456','Suplidora Ejemplo SRL','2022-03-01','2022-03-05',TRUE,TRUE,'NICSP 12 - Inventarios',encode(digest('ONAPI-001','sha256'),'hex') FROM entidades WHERE codigo='ONAPI'
+ON CONFLICT (codigo_secp) DO NOTHING;
+INSERT INTO procesos_compra (entidad_id,codigo_secp,objeto_contrato,codigo_unspsc,modalidad,monto_estimado,monto_adjudicado,proveedor_rnc,proveedor_nombre,fecha_convocatoria,fecha_adjudicacion,garantia_vigente,acta_recepcion_firmada,registro_contable_nicsp,hash_evidencia)
+SELECT id,'ONAPI-2022-002','Toner impresoras','44103100','Contratacion Menor',50000,49999,'131123456','Suplidora Ejemplo SRL','2022-03-08','2022-03-12',TRUE,TRUE,'NICSP 12 - Inventarios',encode(digest('ONAPI-002','sha256'),'hex') FROM entidades WHERE codigo='ONAPI'
+ON CONFLICT (codigo_secp) DO NOTHING;
+INSERT INTO procesos_compra (entidad_id,codigo_secp,objeto_contrato,codigo_unspsc,modalidad,monto_estimado,monto_adjudicado,proveedor_rnc,proveedor_nombre,fecha_convocatoria,fecha_adjudicacion,garantia_vigente,acta_recepcion_firmada,registro_contable_nicsp,hash_evidencia)
+SELECT id,'ONAPI-2022-003','Toner impresoras','44103100','Contratacion Menor',50000,49800,'131123456','Suplidora Ejemplo SRL','2022-03-15','2022-03-18',TRUE,TRUE,'NICSP 12 - Inventarios',encode(digest('ONAPI-003','sha256'),'hex') FROM entidades WHERE codigo='ONAPI'
+ON CONFLICT (codigo_secp) DO NOTHING;
+
+-- NOBACI ejemplo ONAPI
+INSERT INTO evaluacion_nobaci (entidad_id,componente,codigo_norma,puntaje_madurez,observacion)
+SELECT id,'Ambiente de Control','NOBACI-01',65,'Comite existe pero falta segregacion funciones' FROM entidades WHERE codigo='ONAPI'
+ON CONFLICT DO NOTHING;
+INSERT INTO evaluacion_nobaci (entidad_id,componente,codigo_norma,puntaje_madurez,observacion)
+SELECT id,'Evaluacion de Riesgos','NOBACI-02',55,'No hay matriz riesgos actualizada' FROM entidades WHERE codigo='ONAPI'
+ON CONFLICT DO NOTHING;
