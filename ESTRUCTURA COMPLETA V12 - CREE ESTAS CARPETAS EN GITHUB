@@ -1,0 +1,16 @@
+BASA94-Omni/
+├── app.py                          # Su V10 Streamlit - Ya lo tiene
+├── audit_forense_v11.py            # Módulo ONAPI + Tolentino - Ya lo tiene
+├── docker-compose.yml              # V12 CORREGIDO - Abajo
+├── .env.example                    # NUEVO - Seguridad
+├── backend/
+│   ├── Dockerfile                  # NUEVO - Faltaba
+│   ├── requirements.txt            # NUEVO - Faltaba
+│   ├── main.py                     # Su código - Corregido abajo
+│   └── schema.sql                  # NUEVO - Tablas + Pilotos
+├── frontend/
+│   ├── Dockerfile                  # NUEVO - Faltaba
+│   ├── nginx.conf                  # NUEVO - Faltaba
+│   └── index.html                  # Su código - Mejorado abajo
+└── uploads/
+└── reports/
