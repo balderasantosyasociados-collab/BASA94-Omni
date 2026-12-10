@@ -1,0 +1,49 @@
+# BASA94 V12 - Docker Compose - Big Four RD - CORREGIDO: Sin version obsoleto, con .env
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: audit_b4_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-audit_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-AuditSecurePassword2026!}
+      POSTGRES_DB: ${POSTGRES_DB:-auditoria_rd_b4}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-audit_admin}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: audit_b4_api
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-audit_admin}:${POSTGRES_PASSWORD:-AuditSecurePassword2026!}@db:5432/${POSTGRES_DB:-auditoria_rd_b4}
+      SECRET_KEY: ${SECRET_KEY:-JWT_ULTRA_SECRET_KEY_CCRD_CGR_2026}
+      ALGORITHM: HS256
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./uploads:/app/uploads
+      - ./reports:/app/reports
+    restart: always
+
+  frontend:
+    build: ./frontend
+    container_name: audit_b4_web
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  pgdata:
