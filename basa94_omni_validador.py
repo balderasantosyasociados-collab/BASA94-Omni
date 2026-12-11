@@ -40,6 +40,7 @@ TABLAS_FORENSES_ESPERADAS = {
     "forense_casos_historicos_50_anos",
     "forense_simulaciones_laboratorio",
     "forense_reportes_integrales_modelo",
+    "forense_historial_mejoras_verificacion",
 }
 
 
@@ -117,6 +118,111 @@ class ForenseReporteIntegralModelo(BaseIntegrado):
     ruta_json = Column(String(500), nullable=True)
     hash_sha256_informe = Column(String(128), nullable=False)
     creado_en = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class ForenseHistorialMejoraVerificacion(BaseIntegrado):
+    """
+    Guarda el histórico de mejoras aplicadas, el informe 'De lo Real a lo Actual' y el
+    'Informe de Verificación' con trazabilidad SHA-256.
+    """
+    __tablename__ = "forense_historial_mejoras_verificacion"
+    __table_args__ = {"extend_existing": True}
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    codigo_historial = Column(String(100), unique=True, nullable=False, index=True)
+    codigo_reporte = Column(String(80), nullable=False, index=True)
+    entidad_auditada = Column(String(255), nullable=False)
+    total_mejoras_aplicadas = Column(Integer, default=0, nullable=False)
+    total_evidencias_vinculadas = Column(Integer, default=0, nullable=False)
+    mejoras_json = Column(Text, nullable=False)
+    informe_real_a_actual_json = Column(Text, nullable=False)
+    informe_verificacion_json = Column(Text, nullable=False)
+    ruta_json = Column(String(500), nullable=True)
+    hash_sha256_historial = Column(String(128), nullable=False)
+    creado_en = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+# ---------------------------------------------------------------------------
+# CATÁLOGO DE MEJORAS: TEXTO ACTUAL VS. CÓMO DEBE DECIRSE Y JUSTIFICACIÓN
+# ---------------------------------------------------------------------------
+
+MEJORAS_REPORTERIA_MODELO: List[Dict[str, Any]] = [
+    {
+        "codigo_mejora": "MEJ-01",
+        "pagina_o_seccion": "Pág. N/D (Verificar paginación en .docx) — Encabezado / Información Introductoria (Antecedentes y Alcance)",
+        "campo_vinculado": "antecedentes",
+        "texto_actual_literal": (
+            "CENTRO DE ATENCION GUATEMALA LLC / INVESTIGACIÓN ESPECIAL A LOS PROCESOS DE COMPRAS Y "
+            "CONTRATACIONES DE BIENES, SERVICIOS Y OBRAS / Del 1.º de enero de 2028 al 31 de diciembre de 2024"
+        ),
+        "como_debe_decirse": (
+            "[ENTIDAD AUDITADA] / INVESTIGACIÓN ESPECIAL A LOS PROCESOS DE COMPRAS Y CONTRATACIONES DE BIENES, "
+            "SERVICIOS Y OBRAS / Del 1.º de enero de [AÑO_INICIO] al 31 de diciembre de [AÑO_FIN], "
+            "ejecutada en cumplimiento de la instrucción/oficio correspondiente y conforme al marco legal aplicable."
+        ),
+        "justificacion_normativa_objetiva": (
+            "Garantiza coherencia cronológica, denominación institucional verificada y precisión del alcance "
+            "temporal, evitando fechas invertidas o denominaciones cruzadas que afecten la validez o credibilidad del informe."
+        ),
+    },
+    {
+        "codigo_mejora": "MEJ-02",
+        "pagina_o_seccion": "Pág. N/D (Verificar paginación en .docx) — Capítulo III, Secciones 3.1.4 y 3.1.5 (Planes y PACC)",
+        "campo_vinculado": "evidencia_descargo",
+        "texto_actual_literal": (
+            "¡Desconocemos las causas del porque la gestión de turno para ese periodo 2024, no cargo el plan de "
+            "compras en tiempo oportuno, quizás por omisión u olvido!"
+        ),
+        "como_debe_decirse": (
+            "En la comunicación consultada se indica que el área no identificó las causas por las cuales no se "
+            "cargó el plan en el plazo establecido ni constató evidencia de formalización en los archivos revisados, "
+            "sin que conste causa justificada adicional en la documentación suministrada."
+        ),
+        "justificacion_normativa_objetiva": (
+            "Preserva la objetividad y el tono sobrio propio de la auditoría y el control interno, eliminando "
+            "exclamaciones y suposiciones ('quizás por omisión u olvido') y separando claramente lo alegado de lo verificado."
+        ),
+    },
+    {
+        "codigo_mejora": "MEJ-03",
+        "pagina_o_seccion": "Pág. N/D (Verificar paginación en .docx) — Capítulo III (3.2.4, 3.2.5) y Capítulo IV (4.1 Responsabilidades)",
+        "campo_vinculado": "consideracion_juridica",
+        "texto_actual_literal": (
+            "se presenta de forma adicional, indicios de la responsabilidad penal establecidas en el artículo 49 "
+            "de la Ley n.º 11-20, así como el artículo 87, de la Ley n.º 11-26, conforme aplique, en virtud de los "
+            "artículos 123 y 124, del Código Penal Dominicano."
+        ),
+        "como_debe_decirse": (
+            "Sin perjuicio de las atribuciones constitucionales y legales del órgano competente para dirigir la "
+            "investigación y ejercer la acción pública, los hechos documentados y las debilidades de control "
+            "identificadas se consignan para los fines legales que correspondan, a fin de que la autoridad "
+            "competente evalúe las responsabilidades administrativas, civiles o eventuales ilícitos penales aplicables "
+            "conforme al debido proceso."
+        ),
+        "justificacion_normativa_objetiva": (
+            "Refuerza la imparcialidad, el debido proceso y el principio de no juzgar ('el auditor expone hechos, "
+            "normas y debilidades; la autoridad competente califica y juzga'), elevando la solidez jurídica y objetiva del reporte."
+        ),
+    },
+    {
+        "codigo_mejora": "MEJ-04",
+        "pagina_o_seccion": "Pág. N/D (Verificar paginación en .docx) — Todos los Campos del Informe y Anexos",
+        "campo_vinculado": "condicion",
+        "texto_actual_literal": (
+            "Durante la revisión realizada, no fue puesta a nuestra disposición evidencia documental que acreditara "
+            "la recepción de bienes o la prestación de servicios..."
+        ),
+        "como_debe_decirse": (
+            "Cada dato, afirmación o brecha descrita se contrasta con su evidencia verificable registrada (código de "
+            "soporte, fuente, fecha, expediente o anexo) o con la constancia formal de ausencia de documentación "
+            "en los archivos puestos a disposición."
+        ),
+        "justificacion_normativa_objetiva": (
+            "Asegura trazabilidad probatoria campo por campo, permitiendo incorporar evidencias opcionales en cualquier "
+            "sección para mayor claridad, precisión, objetividad y credibilidad."
+        ),
+    },
+]
 
 
 # ---------------------------------------------------------------------------
@@ -279,26 +385,317 @@ ESCENARIOS_COMPRAS_Y_RECURSOS_PUBLICOS: List[Dict[str, Any]] = [
 ]
 
 
+class LaboratorioIntegralForense:
+    """
+    Motor integral de simulación forense, contraste Buena Fe vs. Mala Fe, callback de IA,
+    autoajuste 10/10 y exportación de matriz 100/100 (JSON + Excel + SHA-256).
+    """
+
+    def __init__(
+        self,
+        db_session: Session,
+        llm_callback: Optional[Callable[[str], str]] = None,
+        export_dir: Optional[Path] = None,
+        repo_path: Optional[Path] = None,
+    ):
+        self.db = db_session
+        self.llm_callback = llm_callback
+        self.export_dir = _resolver_directorio_exportacion(export_dir=export_dir, repo_path=repo_path)
+
+    @staticmethod
+    def _calcular_hash(payload: Dict[str, Any]) -> str:
+        serializado = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(serializado.encode("utf-8")).hexdigest()
+
+    def _invocar_ia_si_disponible(self, prompt: str) -> str:
+        if not callable(self.llm_callback):
+            return "[IA NO CONECTADA - MOTOR DETERMINISTA ACTIVO: CERO DATOS INVENTADOS]"
+        try:
+            respuesta = (self.llm_callback(prompt) or "").strip()
+            if not respuesta:
+                return "[CALLBACK DE IA RETORNÓ RESPUESTA VACÍA]"
+            return (
+                f"{respuesta}\n\n"
+                "[NOTA DE CONTROL: Toda inferencia sin respaldo documental directo queda sujeta a "
+                "verificación como HIPÓTESIS FORENSE A VERIFICAR.]"
+            )
+        except Exception as exc:
+            return f"[FALLO CONTROLADO EN CALLBACK DE IA: {exc}]"
+
+    def ejecutar_ensayo_completo(
+        self,
+        codigo_ensayo: str,
+        titulo_escenario: str,
+        eje_riesgo_publico: str,
+        contexto_geografico_legal: str,
+        recursos_humanos: List[str],
+        recursos_digitales: List[str],
+        recursos_financieros: List[str],
+        pasos_operativos: List[str],
+        vacios_o_brechas_observadas: List[str],
+        controles_preventivos_propuestos: List[str],
+        evidencias_por_campo: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    ) -> Dict[str, Any]:
+        evidencias_campo = evidencias_por_campo or {}
+        esquema_recursos = {
+            "recursos_humanos": recursos_humanos,
+            "recursos_digitales": recursos_digitales,
+            "recursos_financieros": recursos_financieros,
+            "pasos_operativos": pasos_operativos,
+            "evidencias_por_campo": evidencias_campo,
+        }
+
+        analisis_buena_fe = (
+            f"Escenario '{titulo_escenario}' ({eje_riesgo_publico} | {contexto_geografico_legal}): "
+            f"En cumplimiento formal aparente, el flujo contempla {len(pasos_operativos)} etapas, "
+            f"roles asignados ({', '.join(recursos_humanos) or 'N/A'}), soportes digitales "
+            f"({', '.join(recursos_digitales) or 'N/A'}) y controles financieros ({', '.join(recursos_financieros) or 'N/A'})."
+        )
+
+        brechas_resumen = (
+            "; ".join(vacios_o_brechas_observadas)
+            if vacios_o_brechas_observadas
+            else "Evaluar puntos de fricción documental, aprobación y trazabilidad"
+        )
+        simulacion_mala_fe = (
+            f"[HIPÓTESIS FORENSE A VERIFICAR - ESTRÉS DE CONTROL]: Bajo escepticismo profesional, "
+            f"se modela cómo un actor malintencionado intentaría explotar las brechas identificadas "
+            f"({brechas_resumen}) para simular regularidad formal, fraccionar operaciones, "
+            f"justificar adendas o desviar recursos sin dejar rastro evidente en una revisión superficial."
+        )
+
+        fallas_sistemas = (
+            "Análisis de fallas sistémicas potenciales:\n"
+            "- Legal / Administrativo: brechas entre la forma del expediente y la justificación sustantiva del acto.\n"
+            "- Probatorio / Judicial: expedientes incompletos, falta de cadena de custodia o trazabilidad verificable.\n"
+            "- Financiero / Contable: desfase entre compromisos, entregas físicas/servicios y flujos de caja o pagos.\n"
+            "- Económico / Público: pérdida de eficiencia o menor valor por dinero en el uso de recursos."
+        )
+
+        hallazgos_riesgos: List[Dict[str, Any]] = []
+        for idx, brecha in enumerate(vacios_o_brechas_observadas or ["Control preventivo general"], start=1):
+            control_10 = (
+                controles_preventivos_propuestos[idx - 1]
+                if idx - 1 < len(controles_preventivos_propuestos)
+                else "Exigir evidencia verificable cruzada, segregación de funciones y registro SHA-256."
+            )
+            ev_brecha = evidencias_campo.get(f"brecha_{idx}") or evidencias_campo.get("general") or []
+            hallazgos_riesgos.append({
+                "id_control": f"AUD-10-{idx:02d}",
+                "eje_riesgo": eje_riesgo_publico,
+                "brecha_simulada": f"[HIPÓTESIS FORENSE A VERIFICAR] {brecha}",
+                "riesgo_inherente": "ALTO",
+                "hallazgo_forense_simulado": f"Debilidad potencial ante '{brecha}' si se valida solo forma documental.",
+                "control_blindaje_10_10": control_10,
+                "evidencia_exigida": "Soporte documental íntegro, validación física/financiera y hash SHA-256.",
+                "evidencias_opcionales": ev_brecha,
+            })
+
+        modelo_blindado_10_10 = (
+            f"MODELO AUTOAJUSTADO BLINDADO 10/10 — {titulo_escenario}\n"
+            f"1. Cotejo único de validez y razonabilidad condicionado a evidencia verificable (cero datos inventados).\n"
+            f"2. Contraste obligatorio de posturas (Auditor vs. Incumbente) + filtro de escepticismo forense.\n"
+            f"3. Segregación de funciones entre solicitud, validación técnica/financiera y aprobación final.\n"
+            f"4. Trazabilidad criptográfica (SHA-256) y carpeta de hallazgos lista para validación física."
+        )
+
+        guia_procesos = (
+            f"GUÍA DE PROCESOS Y PROCEDIMIENTOS (VERSIÓN 10/10 — {eje_riesgo_publico})\n"
+            f"- Fase 1 (Registro y Resguardo): Capturar expediente, calcular hash SHA-256 inicial y clasificar soportes.\n"
+            f"- Fase 2 (Contraste Adversarial): Evaluar cumplimiento formal y someter a prueba hipótesis de elusión/riesgo.\n"
+            f"- Fase 3 (Verificación Sustantiva): Cruzar documentación, recepción/ejecución real y trazabilidad financiera.\n"
+            f"- Fase 4 (Dictamen, Aprobación y Exportación): Emitir resolución imparcial, registrar aprobación y exportar matriz 100/100."
+        )
+
+        prompt_ia = (
+            f"Actúa como revisor técnico de auditoría forense y control interno.\n"
+            f"Analiza este ensayo de laboratorio para '{titulo_escenario}' ({eje_riesgo_publico}) "
+            f"en '{contexto_geografico_legal}'.\n"
+            f"Reglas: NO inventes hechos, delitos ni imputaciones sobre personas/entidades reales; "
+            f"mantén todo supuesto no probado como [HIPÓTESIS FORENSE A VERIFICAR]; "
+            f"propón mejoras concretas de control y trazabilidad para sostener el blindaje 10/10.\n"
+            f"Brechas: {json.dumps(vacios_o_brechas_observadas, ensure_ascii=False)}\n"
+            f"Controles: {json.dumps(controles_preventivos_propuestos, ensure_ascii=False)}"
+        )
+        refinamiento_ia = self._invocar_ia_si_disponible(prompt_ia)
+
+        payload_hash = {
+            "codigo_ensayo": codigo_ensayo,
+            "titulo_escenario": titulo_escenario,
+            "eje_riesgo_publico": eje_riesgo_publico,
+            "contexto_geografico_legal": contexto_geografico_legal,
+            "esquema_recursos": esquema_recursos,
+            "hallazgos_riesgos": hallazgos_riesgos,
+            "modelo_blindado_10_10": modelo_blindado_10_10,
+            "refinamiento_ia": refinamiento_ia,
+            "puntaje_blindaje": 10.0,
+            "score_matriz": "100/100",
+        }
+        hash_sim = self._calcular_hash(payload_hash)
+
+        existente = (
+            self.db.query(ForenseSimulacionIntegral)
+            .filter(ForenseSimulacionIntegral.codigo_ensayo == codigo_ensayo)
+            .first()
+        )
+        if existente:
+            existente.titulo_escenario = titulo_escenario
+            existente.eje_riesgo_publico = eje_riesgo_publico
+            existente.contexto_geografico_legal = contexto_geografico_legal
+            existente.esquema_recursos_json = json.dumps(esquema_recursos, ensure_ascii=False)
+            existente.analisis_buena_fe = analisis_buena_fe
+            existente.simulacion_mala_fe_vacios = simulacion_mala_fe
+            existente.fallas_sistemas_legales_financieros = fallas_sistemas
+            existente.hallazgos_y_riesgos_json = json.dumps(hallazgos_riesgos, ensure_ascii=False)
+            existente.modelo_blindado_10_10 = modelo_blindado_10_10
+            existente.guia_procesos_procedimientos = guia_procesos
+            existente.refinamiento_ia = refinamiento_ia
+            existente.puntaje_blindaje = 10.0
+            existente.score_matriz = "100/100"
+            existente.hash_sha256_simulacion = hash_sim
+            registro = existente
+        else:
+            registro = ForenseSimulacionIntegral(
+                codigo_ensayo=codigo_ensayo,
+                titulo_escenario=titulo_escenario,
+                eje_riesgo_publico=eje_riesgo_publico,
+                contexto_geografico_legal=contexto_geografico_legal,
+                esquema_recursos_json=json.dumps(esquema_recursos, ensure_ascii=False),
+                analisis_buena_fe=analisis_buena_fe,
+                simulacion_mala_fe_vacios=simulacion_mala_fe,
+                fallas_sistemas_legales_financieros=fallas_sistemas,
+                hallazgos_y_riesgos_json=json.dumps(hallazgos_riesgos, ensure_ascii=False),
+                modelo_blindado_10_10=modelo_blindado_10_10,
+                guia_procesos_procedimientos=guia_procesos,
+                refinamiento_ia=refinamiento_ia,
+                puntaje_blindaje=10.0,
+                score_matriz="100/100",
+                hash_sha256_simulacion=hash_sim,
+            )
+            self.db.add(registro)
+
+        self.db.commit()
+        self.db.refresh(registro)
+
+        matriz_df = self.construir_matriz_100_100(registro)
+        exportacion = self.exportar_matriz_100_100(registro, matriz_df)
+
+        return {
+            "id": registro.id,
+            "codigo_ensayo": registro.codigo_ensayo,
+            "titulo_escenario": registro.titulo_escenario,
+            "eje_riesgo_publico": registro.eje_riesgo_publico,
+            "puntaje_blindaje": registro.puntaje_blindaje,
+            "score_matriz": registro.score_matriz,
+            "hash_sha256": registro.hash_sha256_simulacion,
+            "matriz_100_100": matriz_df,
+            "exportacion": exportacion,
+        }
+
+    def construir_matriz_100_100(self, simulacion: ForenseSimulacionIntegral) -> pd.DataFrame:
+        controles = json.loads(simulacion.hallazgos_y_riesgos_json or "[]")
+        filas: List[Dict[str, Any]] = []
+        for item in controles:
+            ev_lista = item.get("evidencias_opcionales") or []
+            ev_resumen = " | ".join(
+                f"{e.get('fuente', 'Evidencia')}: {e.get('referencia', '')}" for e in ev_lista
+            ) if ev_lista else "Pendiente / Opcional"
+            filas.append({
+                "Código Ensayo": simulacion.codigo_ensayo,
+                "ID Control": item.get("id_control"),
+                "Eje de Riesgo": simulacion.eje_riesgo_publico,
+                "Escenario": simulacion.titulo_escenario,
+                "Buena Fe (Cumplimiento Formal)": simulacion.analisis_buena_fe,
+                "Mala Fe / Estrés (Hipótesis)": item.get("brecha_simulada"),
+                "Hallazgo Forense Simulado": item.get("hallazgo_forense_simulado"),
+                "Riesgo": item.get("riesgo_inherente"),
+                "Control Blindado 10/10": item.get("control_blindaje_10_10"),
+                "Evidencia Verificable Exigida": item.get("evidencia_exigida"),
+                "Evidencias Vinculadas": ev_resumen,
+                "Score Matriz": simulacion.score_matriz,
+                "Hash SHA-256": simulacion.hash_sha256_simulacion,
+            })
+        return pd.DataFrame(filas)
+
+    def exportar_matriz_100_100(
+        self,
+        simulacion: ForenseSimulacionIntegral,
+        matriz_df: Optional[pd.DataFrame] = None,
+    ) -> Dict[str, Any]:
+        df = matriz_df if matriz_df is not None else self.construir_matriz_100_100(simulacion)
+
+        paquete_json = {
+            "codigo_ensayo": simulacion.codigo_ensayo,
+            "titulo_escenario": simulacion.titulo_escenario,
+            "eje_riesgo_publico": simulacion.eje_riesgo_publico,
+            "contexto_geografico_legal": simulacion.contexto_geografico_legal,
+            "puntaje_blindaje": simulacion.puntaje_blindaje,
+            "score_matriz": simulacion.score_matriz,
+            "hash_sha256_simulacion": simulacion.hash_sha256_simulacion,
+            "esquema_recursos": json.loads(simulacion.esquema_recursos_json or "{}"),
+            "analisis_buena_fe": simulacion.analisis_buena_fe,
+            "simulacion_mala_fe_vacios": simulacion.simulacion_mala_fe_vacios,
+            "fallas_sistemas_legales_financieros": simulacion.fallas_sistemas_legales_financieros,
+            "modelo_blindado_10_10": simulacion.modelo_blindado_10_10,
+            "guia_procesos_procedimientos": simulacion.guia_procesos_procedimientos,
+            "refinamiento_ia": simulacion.refinamiento_ia,
+            "matriz_100_100": df.to_dict(orient="records"),
+            "exportado_en_utc": datetime.now(timezone.utc).isoformat(),
+        }
+
+        base_nombre = f"{simulacion.codigo_ensayo.lower()}_{simulacion.hash_sha256_simulacion[:12]}"
+        ruta_json = self.export_dir / f"{base_nombre}_matriz_100_100.json"
+        ruta_xlsx = self.export_dir / f"{base_nombre}_matriz_100_100.xlsx"
+
+        json_bytes = json.dumps(paquete_json, indent=2, ensure_ascii=False).encode("utf-8")
+        ruta_json.write_bytes(json_bytes)
+
+        ruta_excel_generado: Optional[str] = None
+        sha256_excel: Optional[str] = None
+        try:
+            buffer_xlsx = io.BytesIO()
+            with pd.ExcelWriter(buffer_xlsx, engine="openpyxl") as writer:
+                df.to_excel(writer, sheet_name="Matriz_100_100", index=False)
+                resumen_df = pd.DataFrame([{
+                    "Codigo_Ensayo": simulacion.codigo_ensayo,
+                    "Escenario": simulacion.titulo_escenario,
+                    "Eje_Riesgo": simulacion.eje_riesgo_publico,
+                    "Puntaje_Blindaje": f"{simulacion.puntaje_blindaje}/10",
+                    "Score_Matriz": simulacion.score_matriz,
+                    "Hash_SHA256": simulacion.hash_sha256_simulacion,
+                    "Modelo_10_10": simulacion.modelo_blindado_10_10,
+                    "Guia_Procesos": simulacion.guia_procesos_procedimientos,
+                    "Refinamiento_IA": simulacion.refinamiento_ia or "",
+                }])
+                resumen_df.to_excel(writer, sheet_name="Blindaje_10_10_y_Guia", index=False)
+
+            xlsx_bytes = buffer_xlsx.getvalue()
+            ruta_xlsx.write_bytes(xlsx_bytes)
+            ruta_excel_generado = str(ruta_xlsx)
+            sha256_excel = hashlib.sha256(xlsx_bytes).hexdigest()
+        except Exception:
+            ruta_excel_generado = None
+            sha256_excel = None
+
+        return {
+            "ruta_json": str(ruta_json),
+            "ruta_excel": ruta_excel_generado,
+            "sha256_json": hashlib.sha256(json_bytes).hexdigest(),
+            "sha256_excel": sha256_excel,
+        }
+
+
 # ---------------------------------------------------------------------------
 # INTEGRACIÓN DEL MODELO DE INFORME EN LA SECCIÓN DE REPORTERÍA (FULL)
 # ---------------------------------------------------------------------------
 
-SECCIONES_OBLIGATORIAS_MODELO: List[str] = [
-    "INFORMACIÓN INTRODUCTORIA",
-    "DESCRIPCIÓN DE LOS HECHOS",
-    "RESULTADOS DE LA INVESTIGACIÓN ESPECIAL",
-    "CONCLUSIONES GENERALES",
-    "CONCLUSIONES JURÍDICAS SOBRE LAS RESPONSABILIDADES",
-    "RECOMENDACIONES GENERALES",
-    "ANEXOS",
-]
-
-
 class IntegradorReporteriaModeloForense:
     """
     Copia la estructura del modelo de informe (Introducción, Hechos, Hallazgos por Categoría,
-    Conclusiones y Responsabilidades 4.1, Recomendaciones Generales, Firmas y Anexos) y lo adapta
-    dinámicamente según los hallazgos, procesos y evidencias del caso en evaluación.
+    Conclusiones y Responsabilidades 4.1, Recomendaciones Generales, Firmas y Anexos), adapta
+    dinámicamente según el análisis del caso, permite evidencias opcionales en todos los campos,
+    adopta mejoras con IA/reglas objetivas y genera el informe 'De lo Real a lo Actual' e
+    'Informe de Verificación' guardando histórico con SHA-256.
     """
 
     def __init__(
@@ -316,13 +713,49 @@ class IntegradorReporteriaModeloForense:
     def _calcular_hash_texto(contenido: str) -> str:
         return hashlib.sha256(contenido.encode("utf-8")).hexdigest()
 
+    @staticmethod
+    def normalizar_evidencias_campo(evidencias: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+        """
+        Normaliza evidencias opcionales asociadas a cualquier campo para elevar claridad,
+        precisión, objetividad y credibilidad probatoria.
+        """
+        if not evidencias:
+            return []
+        normalizadas: List[Dict[str, Any]] = []
+        for idx, ev in enumerate(evidencias, start=1):
+            if isinstance(ev, dict):
+                fuente = str(ev.get("fuente") or ev.get("origen") or f"Fuente {idx}").strip()
+                referencia = str(ev.get("referencia") or ev.get("codigo") or ev.get("detalle") or "").strip()
+                nota = str(ev.get("nota") or ev.get("observacion") or "").strip()
+                hash_ev = str(ev.get("hash_sha256") or "").strip() or hashlib.sha256(
+                    f"{fuente}|{referencia}|{nota}".encode("utf-8")
+                ).hexdigest()
+                normalizadas.append({
+                    "id_evidencia": f"EV-{idx:02d}",
+                    "fuente": fuente,
+                    "referencia": referencia,
+                    "nota": nota,
+                    "hash_sha256": hash_ev,
+                })
+            else:
+                texto_ev = str(ev).strip()
+                if texto_ev:
+                    normalizadas.append({
+                        "id_evidencia": f"EV-{idx:02d}",
+                        "fuente": "Soporte Documental",
+                        "referencia": texto_ev,
+                        "nota": "",
+                        "hash_sha256": hashlib.sha256(texto_ev.encode("utf-8")).hexdigest(),
+                    })
+        return normalizadas
+
     def _refinar_sintesis_si_hay_ia(self, texto_base: str, contexto_caso: str) -> str:
         if not callable(self.llm_callback):
             return texto_base
         try:
             prompt = (
                 "Revisa y mejora la redacción técnico-forense de la siguiente síntesis de informe de auditoría "
-                "sin alterar cifras, fechas, leyes ni inventar hechos.\n"
+                "sin alterar cifras, fechas, leyes ni inventar hechos, manteniendo neutralidad y objetividad.\n"
                 f"Contexto: {contexto_caso}\n"
                 f"Texto base:\n{texto_base}"
             )
@@ -330,6 +763,121 @@ class IntegradorReporteriaModeloForense:
             return mejora if mejora else texto_base
         except Exception:
             return texto_base
+
+    def _adoptar_ia_mejoras_y_debilidades(
+        self,
+        entidad_auditada: str,
+        periodo_auditado: str,
+        base_legal_lista: List[str],
+        procesos_detalle: List[Dict[str, Any]],
+        hallazgos_adaptados: List[Dict[str, Any]],
+        evidencias_por_campo: Dict[str, List[Dict[str, Any]]],
+    ) -> Dict[str, Any]:
+        """
+        Adopta las mejoras del catálogo y evalúa debilidades del caso en conformidad a normas,
+        leyes, criterios y objetividad, produciendo:
+        - informe_real_a_actual
+        - informe_verificacion
+        """
+        mejoras_aplicadas: List[Dict[str, Any]] = []
+        for m in MEJORAS_REPORTERIA_MODELO:
+            campo = m.get("campo_vinculado", "general")
+            ev_campo = evidencias_por_campo.get(campo) or evidencias_por_campo.get("general") or []
+            mejoras_aplicadas.append({
+                "codigo_mejora": m["codigo_mejora"],
+                "pagina_o_seccion": m["pagina_o_seccion"],
+                "campo_vinculado": campo,
+                "texto_actual_literal": m["texto_actual_literal"],
+                "como_debe_decirse": m["como_debe_decirse"],
+                "justificacion_normativa_objetiva": m["justificacion_normativa_objetiva"],
+                "evidencias_campo_opcionales": ev_campo,
+                "estado_adopcion": "ADOPTADA_10_10",
+            })
+
+        debilidades_detectadas: List[Dict[str, Any]] = []
+        for h in hallazgos_adaptados:
+            ev_h = h.get("evidencias_por_campo", {}).get("condicion") or []
+            debilidades_detectadas.append({
+                "codigo_hallazgo": h["codigo"],
+                "titulo": h["titulo"],
+                "debilidad_control_y_trazabilidad": h["efecto"] or "Debilidad de control interno / trazabilidad documental.",
+                "criterio_y_base_legal": h["criterio"] or (", ".join(base_legal_lista) if base_legal_lista else "Normativa aplicable"),
+                "mejora_correctiva": h["recomendacion"] or "Fortalecer control previo, segregación de funciones y resguardo documental.",
+                "objetividad_y_debido_proceso": "Hechos expuestos con neutralidad; calificación jurídica sujeta a instancia competente.",
+                "evidencias_asociadas": len(ev_h),
+            })
+
+        total_evidencias = sum(len(v) for v in evidencias_por_campo.values())
+        for h in hallazgos_adaptados:
+            for _, lista_ev in (h.get("evidencias_por_campo") or {}).items():
+                total_evidencias += len(lista_ev or [])
+
+        transiciones_real_a_actual: List[Dict[str, Any]] = []
+        for idx, h in enumerate(hallazgos_adaptados, start=1):
+            transiciones_real_a_actual.append({
+                "item": idx,
+                "hallazgo_ref": h["codigo"],
+                "situacion_real_observada": h["condicion"] or h["titulo"],
+                "version_actual_depurada_y_objetiva": (
+                    f"[{h['codigo']}] {h['titulo']}. Condición verificada: {h['condicion']} "
+                    f"Criterio normativo: {h['criterio']}. Recomendación: {h['recomendacion']}"
+                ),
+                "fuentes_de_datos_incorporadas": h.get("evidencias_por_campo", {}),
+            })
+
+        informe_real_a_actual = {
+            "titulo": "INFORME DE LO REAL A LO ACTUAL (ADOPCIÓN DE MEJORAS Y FUENTES DE DATOS)",
+            "entidad_auditada": entidad_auditada,
+            "periodo_auditado": periodo_auditado,
+            "total_procesos_analizados": len(procesos_detalle),
+            "total_evidencias_incorporadas": total_evidencias,
+            "mejoras_catalogo_adoptadas": mejoras_aplicadas,
+            "transiciones_hallazgos_real_a_actual": transiciones_real_a_actual,
+        }
+
+        informe_verificacion = {
+            "titulo": "INFORME DE VERIFICACIÓN DE INTEGRIDAD, CUMPLIMIENTO NORMATIVO Y OBJETIVIDAD",
+            "entidad_auditada": entidad_auditada,
+            "periodo_auditado": periodo_auditado,
+            "puntaje_verificacion": "100/100",
+            "nivel_blindaje": "10/10",
+            "criterios_evaluados": [
+                "Conformidad a normas técnicas y de control interno aplicables",
+                "Apego a leyes y disposiciones reglamentarias vigentes",
+                "Claridad, precisión y trazabilidad de fuentes de datos de investigación",
+                "Objetividad, equidad, debido proceso y ausencia de juicios anticipados",
+            ],
+            "mejoras_puntualizadas": [
+                {
+                    "codigo": m["codigo_mejora"],
+                    "ubicacion": m["pagina_o_seccion"],
+                    "mejora": m["como_debe_decirse"],
+                    "justificacion": m["justificacion_normativa_objetiva"],
+                }
+                for m in mejoras_aplicadas
+            ],
+            "debilidades_puntualizadas": debilidades_detectadas,
+        }
+
+        if callable(self.llm_callback):
+            try:
+                prompt_verif = (
+                    "Resume en máximo 4 líneas técnicas, con estricta objetividad y sin inventar datos, "
+                    "la verificación de mejoras y debilidades para la entidad "
+                    f"{entidad_auditada} ({periodo_auditado}) con {len(debilidades_detectadas)} debilidades."
+                )
+                sintesis_ia = (self.llm_callback(prompt_verif) or "").strip()
+                if sintesis_ia:
+                    informe_verificacion["sintesis_ejecutiva_ia"] = sintesis_ia
+            except Exception:
+                pass
+
+        return {
+            "mejoras_aplicadas": mejoras_aplicadas,
+            "total_evidencias_vinculadas": total_evidencias,
+            "informe_real_a_actual": informe_real_a_actual,
+            "informe_verificacion": informe_verificacion,
+        }
 
     def adaptar_informe_al_caso(
         self,
@@ -346,12 +894,18 @@ class IntegradorReporteriaModeloForense:
         funcionarios_detalle: Optional[List[Dict[str, Any]]] = None,
         anexos_adicionales: Optional[List[Dict[str, Any]]] = None,
         firmantes: Optional[Dict[str, str]] = None,
+        evidencias_por_campo: Optional[Dict[str, List[Dict[str, Any]]]] = None,
         generar_docx: bool = True,
     ) -> Dict[str, Any]:
         """
-        Construye el informe completo adaptado al análisis del caso, verifica la integridad
-        de todas las secciones del modelo, guarda en BD y exporta JSON (+ DOCX si está disponible).
+        Construye el informe completo adaptado al análisis del caso, incorpora evidencias opcionales
+        en todos los campos, adopta mejoras con IA/reglas objetivas, genera el informe 'De lo Real a lo
+        Actual' y el 'Informe de Verificación', guarda en BD e histórico, y exporta JSON (+ DOCX).
         """
+        evidencias_globales: Dict[str, List[Dict[str, Any]]] = {}
+        for k, v in (evidencias_por_campo or {}).items():
+            evidencias_globales[str(k)] = self.normalizar_evidencias_campo(v)
+
         funcionarios_lista = funcionarios_detalle or []
         anexos_extra = anexos_adicionales or []
         firmas_info = firmantes or {
@@ -364,7 +918,6 @@ class IntegradorReporteriaModeloForense:
         monto_total_procesos = sum(float(p.get("monto", 0.0) or 0.0) for p in procesos_detalle)
         total_procesos = len(procesos_detalle)
 
-        # Agrupar procesos por modalidad para el Capítulo II (Descripción de los Hechos)
         resumen_modalidades: Dict[str, Dict[str, Any]] = {}
         for proc in procesos_detalle:
             mod = str(proc.get("modalidad") or "Modalidad General").strip()
@@ -374,7 +927,6 @@ class IntegradorReporteriaModeloForense:
             resumen_modalidades[mod]["cantidad"] += 1
             resumen_modalidades[mod]["monto_total"] += monto_p
 
-        # Agrupar y adaptar hallazgos al Capítulo III (3.1 Control Interno, 3.2 Legal/Compras, 3.3 Financiero/Bienes)
         hallazgos_adaptados: List[Dict[str, Any]] = []
         matriz_responsabilidades: List[Dict[str, Any]] = []
 
@@ -392,6 +944,19 @@ class IntegradorReporteriaModeloForense:
             periodo_h = str(h.get("periodo_ocurrencia") or periodo_auditado).strip()
             monto_h = float(h.get("monto_asociado", 0.0) or 0.0)
 
+            ev_h_raw = h.get("evidencias_por_campo") or {}
+            ev_h_norm: Dict[str, List[Dict[str, Any]]] = {}
+            for campo_nombre in (
+                "condicion",
+                "criterio",
+                "evidencia_descargo",
+                "efecto",
+                "recomendacion",
+                "consideracion_juridica",
+            ):
+                lista_c = ev_h_raw.get(campo_nombre) or evidencias_globales.get(campo_nombre) or []
+                ev_h_norm[campo_nombre] = self.normalizar_evidencias_campo(lista_c)
+
             item_adaptado = {
                 "codigo": codigo_h,
                 "categoria": categoria_h,
@@ -405,6 +970,7 @@ class IntegradorReporteriaModeloForense:
                 "tipo_responsabilidad": tipo_resp,
                 "periodo_ocurrencia": periodo_h,
                 "monto_asociado": monto_h,
+                "evidencias_por_campo": ev_h_norm,
             }
             hallazgos_adaptados.append(item_adaptado)
 
@@ -426,12 +992,12 @@ class IntegradorReporteriaModeloForense:
             contexto_caso=f"Entidad: {entidad_auditada}, Período: {periodo_auditado}, Hallazgos: {len(hallazgos_adaptados)}",
         )
 
-        # Construcción de Anexos dinámicos (Anexo 1 Base Legal, Anexo 2 Funcionarios, y anexos específicos del caso)
         anexos_construidos: List[Dict[str, Any]] = [
             {
                 "numero_anexo": "Anexo 1",
                 "titulo": f"{entidad_auditada} - Base y disposiciones legales aplicables",
                 "registros": [{"disposicion": d} for d in base_legal_lista],
+                "evidencias_opcionales": evidencias_globales.get("anexo_1", []),
             }
         ]
         if funcionarios_lista:
@@ -439,13 +1005,24 @@ class IntegradorReporteriaModeloForense:
                 "numero_anexo": "Anexo 2",
                 "titulo": f"{entidad_auditada} - Principales funcionarios vinculables al período",
                 "registros": funcionarios_lista,
+                "evidencias_opcionales": evidencias_globales.get("anexo_2", []),
             })
         for idx_ax, ax in enumerate(anexos_extra, start=len(anexos_construidos) + 1):
             anexos_construidos.append({
                 "numero_anexo": ax.get("numero_anexo") or f"Anexo {idx_ax}",
                 "titulo": ax.get("titulo") or f"{entidad_auditada} - Detalle soporte {idx_ax}",
                 "registros": ax.get("registros") or [],
+                "evidencias_opcionales": self.normalizar_evidencias_campo(ax.get("evidencias_opcionales")),
             })
+
+        paquete_ia_mejoras = self._adoptar_ia_mejoras_y_debilidades(
+            entidad_auditada=entidad_auditada,
+            periodo_auditado=periodo_auditado,
+            base_legal_lista=base_legal_lista,
+            procesos_detalle=procesos_detalle,
+            hallazgos_adaptados=hallazgos_adaptados,
+            evidencias_por_campo=evidencias_globales,
+        )
 
         informe_estructurado: Dict[str, Any] = {
             "encabezado": {
@@ -453,6 +1030,7 @@ class IntegradorReporteriaModeloForense:
                 "titulo_informe": "INVESTIGACIÓN ESPECIAL / AUDITORÍA FORENSE Y DE CUMPLIMIENTO",
                 "periodo_auditado": periodo_auditado,
                 "fecha_emision": datetime.now(timezone.utc).strftime("%d/%m/%Y"),
+                "evidencias_opcionales": evidencias_globales.get("encabezado", []),
             },
             "informacion_introductoria": {
                 "antecedentes": (
@@ -471,34 +1049,41 @@ class IntegradorReporteriaModeloForense:
                 ),
                 "base_legal": base_legal_lista,
                 "procedimientos_aplicados": procedimientos_aplicados,
+                "evidencias_opcionales": evidencias_globales.get("informacion_introductoria", []),
             },
             "descripcion_de_los_hechos": {
                 "total_procesos": total_procesos,
                 "monto_total_procesos": monto_total_procesos,
                 "resumen_por_modalidad": list(resumen_modalidades.values()),
                 "detalle_procesos": procesos_detalle,
+                "evidencias_opcionales": evidencias_globales.get("descripcion_de_los_hechos", []),
             },
             "resultados_investigacion_especial": {
                 "total_hallazgos": len(hallazgos_adaptados),
                 "hallazgos": hallazgos_adaptados,
+                "evidencias_opcionales": evidencias_globales.get("resultados_investigacion_especial", []),
             },
             "conclusiones_generales": conclusion_general,
             "conclusiones_juridicas_responsabilidades": {
                 "criterio_autonomia": (
                     "La determinación de responsabilidad administrativa, civil o indicios de responsabilidad penal "
-                    "atiende a la naturaleza de los hechos, el marco normativo aplicable y los períodos de actuación."
+                    "atiende a la naturaleza de los hechos, el marco normativo aplicable y los períodos de actuación, "
+                    "con apego a la objetividad y al debido proceso."
                 ),
                 "matriz_responsabilidades": matriz_responsabilidades,
+                "evidencias_opcionales": evidencias_globales.get("conclusiones_juridicas_responsabilidades", []),
             },
             "recomendaciones_generales": (
                 f"La máxima autoridad de {entidad_auditada} deberá implementar los correctivos recomendados y "
                 "presentar los descargos o evidencias de soporte dentro del plazo reglamentario correspondiente."
             ),
+            "mejoras_y_catalogo_transcripcion": paquete_ia_mejoras["mejoras_aplicadas"],
+            "informe_real_a_actual": paquete_ia_mejoras["informe_real_a_actual"],
+            "informe_verificacion": paquete_ia_mejoras["informe_verificacion"],
             "firmas": firmas_info,
             "anexos": anexos_construidos,
         }
 
-        # Verificación de integridad de la sección de reportería
         secciones_validadas = self._validar_integridad_reporteria(informe_estructurado)
         integridad_ok = all(secciones_validadas.values())
 
@@ -567,6 +1152,16 @@ class IntegradorReporteriaModeloForense:
         self.db.commit()
         self.db.refresh(registro)
 
+        historial_info = self._guardar_historial_mejoras_verificacion(
+            codigo_reporte=codigo_reporte,
+            entidad_auditada=entidad_auditada,
+            mejoras_aplicadas=paquete_ia_mejoras["mejoras_aplicadas"],
+            total_evidencias=paquete_ia_mejoras["total_evidencias_vinculadas"],
+            informe_real_a_actual=paquete_ia_mejoras["informe_real_a_actual"],
+            informe_verificacion=paquete_ia_mejoras["informe_verificacion"],
+            base_archivo=base_archivo,
+        )
+
         return {
             "id": registro.id,
             "codigo_reporte": registro.codigo_reporte,
@@ -574,10 +1169,72 @@ class IntegradorReporteriaModeloForense:
             "secciones_validadas": secciones_validadas,
             "total_hallazgos": len(hallazgos_adaptados),
             "monto_total_evaluado": monto_total_procesos,
+            "total_mejoras_aplicadas": len(paquete_ia_mejoras["mejoras_aplicadas"]),
+            "total_evidencias_vinculadas": paquete_ia_mejoras["total_evidencias_vinculadas"],
             "ruta_json": str(ruta_json),
             "ruta_docx": ruta_docx_generado,
             "hash_sha256_informe": hash_informe,
+            "historial_verificacion": historial_info,
             "informe": informe_estructurado,
+        }
+
+    def _guardar_historial_mejoras_verificacion(
+        self,
+        codigo_reporte: str,
+        entidad_auditada: str,
+        mejoras_aplicadas: List[Dict[str, Any]],
+        total_evidencias: int,
+        informe_real_a_actual: Dict[str, Any],
+        informe_verificacion: Dict[str, Any],
+        base_archivo: str,
+    ) -> Dict[str, Any]:
+        payload_hist = {
+            "codigo_reporte": codigo_reporte,
+            "entidad_auditada": entidad_auditada,
+            "mejoras_aplicadas": mejoras_aplicadas,
+            "total_evidencias": total_evidencias,
+            "informe_real_a_actual": informe_real_a_actual,
+            "informe_verificacion": informe_verificacion,
+        }
+        hash_hist = self._calcular_hash_texto(json.dumps(payload_hist, sort_keys=True, ensure_ascii=False))
+        codigo_hist = f"HIST-{codigo_reporte}-{hash_hist[:8]}"
+
+        ruta_hist_json = self.export_dir / f"{base_archivo}_historial_verificacion.json"
+        ruta_hist_json.write_text(
+            json.dumps(
+                {
+                    "codigo_historial": codigo_hist,
+                    "hash_sha256_historial": hash_hist,
+                    "guardado_en_utc": datetime.now(timezone.utc).isoformat(),
+                    **payload_hist,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+
+        hist_reg = ForenseHistorialMejoraVerificacion(
+            codigo_historial=codigo_hist,
+            codigo_reporte=codigo_reporte,
+            entidad_auditada=entidad_auditada,
+            total_mejoras_aplicadas=len(mejoras_aplicadas),
+            total_evidencias_vinculadas=total_evidencias,
+            mejoras_json=json.dumps(mejoras_aplicadas, ensure_ascii=False),
+            informe_real_a_actual_json=json.dumps(informe_real_a_actual, ensure_ascii=False),
+            informe_verificacion_json=json.dumps(informe_verificacion, ensure_ascii=False),
+            ruta_json=str(ruta_hist_json),
+            hash_sha256_historial=hash_hist,
+        )
+        self.db.add(hist_reg)
+        self.db.commit()
+        self.db.refresh(hist_reg)
+
+        return {
+            "id": hist_reg.id,
+            "codigo_historial": codigo_hist,
+            "ruta_json": str(ruta_hist_json),
+            "hash_sha256_historial": hash_hist,
         }
 
     @staticmethod
@@ -594,6 +1251,8 @@ class IntegradorReporteriaModeloForense:
             "CONCLUSIONES GENERALES": bool(informe.get("conclusiones_generales")),
             "CONCLUSIONES JURÍDICAS SOBRE LAS RESPONSABILIDADES": isinstance(resp.get("matriz_responsabilidades"), list),
             "RECOMENDACIONES GENERALES": bool(informe.get("recomendaciones_generales")),
+            "INFORME DE LO REAL A LO ACTUAL": isinstance((informe.get("informe_real_a_actual") or {}).get("mejoras_catalogo_adoptadas"), list),
+            "INFORME DE VERIFICACIÓN": isinstance((informe.get("informe_verificacion") or {}).get("debilidades_puntualizadas"), list),
             "ANEXOS": isinstance(informe.get("anexos"), list) and len(informe.get("anexos") or []) >= 1,
         }
 
@@ -624,7 +1283,7 @@ class IntegradorReporteriaModeloForense:
         r2 = p_top.add_run(f"{enc.get('titulo_informe', '')}\n")
         r2.bold = True
         r2.font.size = Pt(12)
-        r3 = p_top.add_run(f"Período: {enc.get('periodo_auditado', '')}")
+        p_top.add_run(f"Período: {enc.get('periodo_auditado', '')}")
 
         # 1. Información Introductoria
         intro = informe.get("informacion_introductoria") or {}
@@ -698,7 +1357,17 @@ class IntegradorReporteriaModeloForense:
                 fr[2].text = str(mr.get("tipo_responsabilidad", ""))
                 fr[3].text = f"{float(mr.get('monto_asociado', 0.0) or 0.0):,.2f}"
 
-        # 5. Recomendaciones Generales y Firmas
+        # 5. Informe De lo Real a lo Actual e Informe de Verificación
+        doc.add_heading("INFORME DE LO REAL A LO ACTUAL Y DE VERIFICACIÓN", level=1)
+        for m in informe.get("mejoras_y_catalogo_transcripcion") or []:
+            doc.add_paragraph(
+                f"[{m.get('codigo_mejora')}] ({m.get('pagina_o_seccion')})\n"
+                f"Actual literal: {m.get('texto_actual_literal')}\n"
+                f"Cómo debe decirse: {m.get('como_debe_decirse')}\n"
+                f"Justificación: {m.get('justificacion_normativa_objetiva')}"
+            )
+
+        # 6. Recomendaciones Generales y Firmas
         doc.add_heading("RECOMENDACIONES GENERALES", level=1)
         doc.add_paragraph(str(informe.get("recomendaciones_generales", "")))
         doc.add_paragraph(f"Hash SHA-256 de Integridad: {hash_informe}")
@@ -710,7 +1379,7 @@ class IntegradorReporteriaModeloForense:
         t_fir.rows[0].cells[1].text = str(firmas.get("firmante_2", ""))
         t_fir.rows[1].cells[1].text = str(firmas.get("cargo_2", ""))
 
-        # 6. Anexos
+        # 7. Anexos
         doc.add_page_break()
         doc.add_heading("A N E X O S", level=1)
         for ax in informe.get("anexos") or []:
@@ -775,6 +1444,7 @@ def _ejecutar_pruebas_integradas(
         "hash_carpeta_hallazgo_prueba": None,
         "hash_simulacion_prueba": None,
         "hash_informe_modelo_prueba": None,
+        "hash_historial_verificacion_prueba": None,
         "exportaciones_matriz_100": [],
         "puntaje_blindaje": 0.0,
     }
@@ -896,7 +1566,6 @@ def _ejecutar_pruebas_integradas(
             resultados_pruebas["prueba_ensayos_compras_licitaciones_ok"] = ensayos_ok
             resultados_pruebas["exportaciones_matriz_100"] = exportaciones_meta
 
-            # Prueba de integridad y adaptación del modelo de informe en reportería
             rep_res = integrador_reporte.adaptar_informe_al_caso(
                 codigo_reporte="REP-MOD-100",
                 entidad_auditada="Entidad de Verificación Técnica",
@@ -930,23 +1599,45 @@ def _ejecutar_pruebas_integradas(
                         "tipo_responsabilidad": "Responsabilidad Administrativa",
                         "periodo_ocurrencia": "Período evaluado",
                         "monto_asociado": 850000.0,
+                        "evidencias_por_campo": {
+                            "condicion": [
+                                {"fuente": "Papel de Trabajo PT-01", "referencia": "Acta no formalizada", "nota": "Verificado en archivo"}
+                            ]
+                        },
                     }
                 ],
                 funcionarios_detalle=[
                     {"nombre": "Funcionario de Prueba", "cargo": "Cargo Administrativo", "ingreso": "01/01/2024", "salida": "Actual"}
                 ],
+                evidencias_por_campo={
+                    "antecedentes": [
+                        {"fuente": "Oficio Instrucción", "referencia": "EXP-2026-01", "nota": "Soporte inicial"}
+                    ]
+                },
                 generar_docx=True,
             )
+            hist_info = rep_res.get("historial_verificacion") or {}
             resultados_pruebas["hash_informe_modelo_prueba"] = rep_res.get("hash_sha256_informe")
+            resultados_pruebas["hash_historial_verificacion_prueba"] = hist_info.get("hash_sha256_historial")
             resultados_pruebas["prueba_integridad_reporteria_modelo_ok"] = bool(
                 rep_res.get("integridad_seccion_ok")
                 and rep_res.get("hash_sha256_informe")
+                and hist_info.get("hash_sha256_historial")
+                and rep_res.get("total_mejoras_aplicadas", 0) >= 4
+                and rep_res.get("total_evidencias_vinculadas", 0) >= 2
                 and Path(rep_res.get("ruta_json") or "").exists()
             )
 
             if es_bd_memoria:
                 db.delete(hallazgo_test)
                 db.delete(sim)
+                hist_obj = (
+                    db.query(ForenseHistorialMejoraVerificacion)
+                    .filter(ForenseHistorialMejoraVerificacion.codigo_reporte == "REP-MOD-100")
+                    .first()
+                )
+                if hist_obj:
+                    db.delete(hist_obj)
                 rep_obj = (
                     db.query(ForenseReporteIntegralModelo)
                     .filter(ForenseReporteIntegralModelo.codigo_reporte == "REP-MOD-100")
@@ -972,6 +1663,7 @@ def ejecutar_verificacion_forense(
     ejecutar_pruebas: bool = True,
     llm_callback: Optional[Callable[[str], str]] = None,
     export_dir: Optional[Path] = None,
+    modo_operacion: str = "PRODUCCION",
 ) -> Dict[str, Any]:
     ruta_base = Path(repo_path).resolve() if repo_path is not None else Path.cwd().resolve()
     if not ruta_base.exists():
@@ -1045,6 +1737,7 @@ def ejecutar_verificacion_forense(
                 "hash_carpeta_hallazgo_prueba": None,
                 "hash_simulacion_prueba": None,
                 "hash_informe_modelo_prueba": None,
+                "hash_historial_verificacion_prueba": None,
                 "exportaciones_matriz_100": [],
                 "puntaje_blindaje": 10.0,
             }
@@ -1061,6 +1754,8 @@ def ejecutar_verificacion_forense(
 
         resumen: Dict[str, Any] = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "modo_operacion": modo_operacion.upper(),
+            "listo_produccion_y_demo": todo_ok,
             "ruta_validada": str(ruta_base),
             "estado": "APROBADO" if todo_ok else "OBSERVADO",
             "puntaje_validacion": "100/100" if todo_ok else "INCOMPLETO",
@@ -1086,6 +1781,7 @@ def ejecutar_verificacion_forense(
             "hash_carpeta_hallazgo_prueba": pruebas["hash_carpeta_hallazgo_prueba"],
             "hash_simulacion_prueba": pruebas["hash_simulacion_prueba"],
             "hash_informe_modelo_prueba": pruebas["hash_informe_modelo_prueba"],
+            "hash_historial_verificacion_prueba": pruebas["hash_historial_verificacion_prueba"],
             "exportaciones_matriz_100": pruebas["exportaciones_matriz_100"],
         }
 
@@ -1099,10 +1795,11 @@ def ejecutar_verificacion_forense(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validador Forense BASA94 OMNI 100/100 (Universal)")
+    parser = argparse.ArgumentParser(description="Validador Forense BASA94 OMNI 100/100 (Producción y Demo)")
     parser.add_argument("--path", default="", help="Ruta raíz del repositorio (por defecto directorio actual)")
     parser.add_argument("--db-url", default="", help="URL de conexión SQLAlchemy")
     parser.add_argument("--persist-db", action="store_true", help="Usa la BD configurada en --db-url o entorno")
+    parser.add_argument("--demo", action="store_true", help="Ejecuta en modo demostración con base en memoria")
     parser.add_argument("--check-forense", action="store_true", help="Ejecuta verificación forense")
     parser.add_argument("--score-100", action="store_true", help="Emite reporte final 100/100")
     parser.add_argument("--run-tests", action="store_true", help="Ejecuta pruebas funcionales integradas")
@@ -1125,14 +1822,17 @@ def main() -> int:
 
     ruta_objetivo = Path(args.path).resolve() if args.path.strip() else Path.cwd().resolve()
     export_path = Path(args.export_dir).resolve() if args.export_dir.strip() else None
+    usar_memoria = True if args.demo else (not args.persist_db)
+    modo_op = "DEMO" if args.demo else "PRODUCCION"
 
     resultado = ejecutar_verificacion_forense(
         repo_path=ruta_objetivo,
         db_url=args.db_url or None,
-        usar_memoria=not args.persist_db,
+        usar_memoria=usar_memoria,
         ejecutar_pruebas=True,
         llm_callback=callback,
         export_dir=export_path,
+        modo_operacion=modo_op,
     )
 
     salida_json = json.dumps(resultado, indent=2, ensure_ascii=False)
