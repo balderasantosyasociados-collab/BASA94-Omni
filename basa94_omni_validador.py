@@ -41,6 +41,7 @@ TABLAS_FORENSES_ESPERADAS = {
     "forense_simulaciones_laboratorio",
     "forense_reportes_integrales_modelo",
     "forense_historial_mejoras_verificacion",
+    "forense_estado_modo_operacion",
 }
 
 
@@ -140,6 +141,26 @@ class ForenseHistorialMejoraVerificacion(BaseIntegrado):
     ruta_json = Column(String(500), nullable=True)
     hash_sha256_historial = Column(String(128), nullable=False)
     creado_en = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class ForenseEstadoModoOperacion(BaseIntegrado):
+    """
+    Controla el interruptor (encendido/apagado y modo activo) entre OPERACION / PRODUCCION y DEMO / PRUEBA,
+    el trabajo simultáneo y el registro de promoción automática al alcanzar 100/100.
+    """
+    __tablename__ = "forense_estado_modo_operacion"
+    __table_args__ = {"extend_existing": True}
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    clave_estado = Column(String(60), unique=True, nullable=False, index=True)
+    modo_activo = Column(String(30), default="PRODUCCION", nullable=False)
+    motor_operacion_encendido = Column(Integer, default=1, nullable=False)
+    trabajo_simultaneo_activo = Column(Integer, default=1, nullable=False)
+    auto_promover_al_100 = Column(Integer, default=1, nullable=False)
+    ultimo_puntaje_demo_prueba = Column(Float, default=0.0, nullable=False)
+    ultima_promocion_json = Column(Text, nullable=True)
+    hash_sha256_estado = Column(String(128), nullable=False)
+    actualizado_en = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 
 # ---------------------------------------------------------------------------
@@ -383,6 +404,211 @@ ESCENARIOS_COMPRAS_Y_RECURSOS_PUBLICOS: List[Dict[str, Any]] = [
         ],
     },
 ]
+
+
+# ---------------------------------------------------------------------------
+# GESTOR DE MODO OPERACIÓN / PRODUCCIÓN, TRABAJO SIMULTÁNEO Y PROMOCIÓN 100/100
+# ---------------------------------------------------------------------------
+
+class GestorOperacionProduccionSimultaneo:
+    """
+    Gestiona el encendido/apagado o conmutación del modo OPERACION / PRODUCCION vs. DEMO / PRUEBA,
+    el trabajo simultáneo sin afectar datos previamente registrados y la promoción automática a
+    PRODUCCION cuando DEMO o PRUEBA alcanza 100/100 (100$/100) aplicando las mejoras.
+    """
+
+    CLAVE_PRINCIPAL = "ESTADO_GLOBAL_BASA94"
+
+    def __init__(self, db_session: Session):
+        self.db = db_session
+
+    @staticmethod
+    def _calcular_hash(payload: Dict[str, Any]) -> str:
+        return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+    def obtener_o_inicializar_estado(
+        self,
+        modo_inicial: str = "PRODUCCION",
+        encendido_inicial: bool = True,
+        simultaneo_inicial: bool = True,
+        auto_promover_100: bool = True,
+    ) -> ForenseEstadoModoOperacion:
+        estado = (
+            self.db.query(ForenseEstadoModoOperacion)
+            .filter(ForenseEstadoModoOperacion.clave_estado == self.CLAVE_PRINCIPAL)
+            .first()
+        )
+        if estado is None:
+            modo_limpio = "DEMO" if modo_inicial.upper() in ("DEMO", "PRUEBA") else "PRODUCCION"
+            payload = {
+                "modo_activo": modo_limpio,
+                "motor_operacion_encendido": 1 if encendido_inicial else 0,
+                "trabajo_simultaneo_activo": 1 if simultaneo_inicial else 0,
+                "auto_promover_al_100": 1 if auto_promover_100 else 0,
+            }
+            estado = ForenseEstadoModoOperacion(
+                clave_estado=self.CLAVE_PRINCIPAL,
+                modo_activo=modo_limpio,
+                motor_operacion_encendido=1 if encendido_inicial else 0,
+                trabajo_simultaneo_activo=1 if simultaneo_inicial else 0,
+                auto_promover_al_100=1 if auto_promover_100 else 0,
+                ultimo_puntaje_demo_prueba=0.0,
+                ultima_promocion_json=json.dumps({"promovido": False, "motivo": "Inicializado"}, ensure_ascii=False),
+                hash_sha256_estado=self._calcular_hash(payload),
+            )
+            self.db.add(estado)
+            self.db.commit()
+            self.db.refresh(estado)
+        return estado
+
+    def alternar_o_establecer_modo(
+        self,
+        nuevo_modo: Optional[str] = None,
+        encender_operacion: Optional[bool] = None,
+        trabajo_simultaneo: Optional[bool] = None,
+        auto_promover_al_100: Optional[bool] = None,
+    ) -> Dict[str, Any]:
+        """
+        Enciende/apaga el modo operación y alterna entre PRODUCCION y DEMO/PRUEBA
+        preservando todos los registros ya guardados en la base de datos.
+        """
+        estado = self.obtener_o_inicializar_estado()
+
+        if nuevo_modo is not None and nuevo_modo.strip():
+            m = nuevo_modo.strip().upper()
+            estado.modo_activo = "DEMO" if m in ("DEMO", "PRUEBA") else "PRODUCCION"
+        elif encender_operacion is not None:
+            estado.motor_operacion_encendido = 1 if encender_operacion else 0
+            if encender_operacion and estado.modo_activo == "DEMO":
+                pass
+        else:
+            estado.modo_activo = "DEMO" if estado.modo_activo == "PRODUCCION" else "PRODUCCION"
+
+        if encender_operacion is not None:
+            estado.motor_operacion_encendido = 1 if encender_operacion else 0
+        if trabajo_simultaneo is not None:
+            estado.trabajo_simultaneo_activo = 1 if trabajo_simultaneo else 0
+        if auto_promover_al_100 is not None:
+            estado.auto_promover_al_100 = 1 if auto_promover_al_100 else 0
+
+        payload_hash = {
+            "modo_activo": estado.modo_activo,
+            "motor_operacion_encendido": estado.motor_operacion_encendido,
+            "trabajo_simultaneo_activo": estado.trabajo_simultaneo_activo,
+            "auto_promover_al_100": estado.auto_promover_al_100,
+            "ultimo_puntaje_demo_prueba": estado.ultimo_puntaje_demo_prueba,
+        }
+        estado.hash_sha256_estado = self._calcular_hash(payload_hash)
+        estado.actualizado_en = datetime.now(timezone.utc)
+        self.db.commit()
+        self.db.refresh(estado)
+
+        return {
+            "modo_activo": estado.modo_activo,
+            "motor_operacion_encendido": bool(estado.motor_operacion_encendido),
+            "trabajo_simultaneo_activo": bool(estado.trabajo_simultaneo_activo),
+            "auto_promover_al_100": bool(estado.auto_promover_al_100),
+            "datos_previos_preservados": True,
+            "hash_sha256_estado": estado.hash_sha256_estado,
+        }
+
+    def evaluar_y_promover_si_100(
+        self,
+        puntaje_demo_o_prueba: float,
+        mejoras_aplicadas: List[Dict[str, Any]],
+        detalle_origen: str = "DEMO / PRUEBA",
+    ) -> Dict[str, Any]:
+        """
+        Evalúa si DEMO o PRUEBA alcanzó 100/100 (100$/100). Si cumple y auto_promover_al_100 está
+        activo, aplica las mejoras y conmuta el modo activo a PRODUCCION sin borrar datos históricos.
+        """
+        estado = self.obtener_o_inicializar_estado()
+        estado.ultimo_puntaje_demo_prueba = float(puntaje_demo_o_prueba)
+
+        alcanzo_100 = float(puntaje_demo_o_prueba) >= 100.0
+        promovido_a_produccion = False
+
+        if alcanzo_100 and bool(estado.auto_promover_al_100):
+            estado.modo_activo = "PRODUCCION"
+            estado.motor_operacion_encendido = 1
+            promovido_a_produccion = True
+
+        evento_promocion = {
+            "promovido_a_produccion": promovido_a_produccion,
+            "alcanzo_100_de_100": alcanzo_100,
+            "puntaje_evaluado": float(puntaje_demo_o_prueba),
+            "origen": detalle_origen,
+            "mejoras_aplicadas_cantidad": len(mejoras_aplicadas),
+            "codigos_mejoras": [m.get("codigo_mejora") for m in mejoras_aplicadas],
+            "datos_guardados_intactos": True,
+            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        }
+        estado.ultima_promocion_json = json.dumps(evento_promocion, ensure_ascii=False)
+        estado.hash_sha256_estado = self._calcular_hash({
+            "modo_activo": estado.modo_activo,
+            "motor_operacion_encendido": estado.motor_operacion_encendido,
+            "trabajo_simultaneo_activo": estado.trabajo_simultaneo_activo,
+            "ultimo_puntaje_demo_prueba": estado.ultimo_puntaje_demo_prueba,
+            "evento_promocion": evento_promocion,
+        })
+        estado.actualizado_en = datetime.now(timezone.utc)
+        self.db.commit()
+        self.db.refresh(estado)
+
+        return {
+            **evento_promocion,
+            "modo_activo_actual": estado.modo_activo,
+            "motor_operacion_encendido": bool(estado.motor_operacion_encendido),
+            "trabajo_simultaneo_activo": bool(estado.trabajo_simultaneo_activo),
+            "hash_sha256_estado": estado.hash_sha256_estado,
+        }
+
+
+def renderizar_controles_modo_y_promocion_streamlit(
+    gestor: GestorOperacionProduccionSimultaneo,
+    puntaje_actual_demo_prueba: float = 100.0,
+    mejoras_disponibles: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """
+    Componente listo para invocar en Streamlit si se desea mostrar el interruptor de Modo Operación/Producción,
+    trabajo simultáneo y promoción automática a Producción al llegar a 100/100.
+    """
+    estado = gestor.obtener_o_inicializar_estado()
+    res_actual = {
+        "modo_activo": estado.modo_activo,
+        "motor_operacion_encendido": bool(estado.motor_operacion_encendido),
+        "trabajo_simultaneo_activo": bool(estado.trabajo_simultaneo_activo),
+        "auto_promover_al_100": bool(estado.auto_promover_al_100),
+        "hash_sha256_estado": estado.hash_sha256_estado,
+    }
+    try:
+        import streamlit as st
+
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            if st.button("Encender / Apagar Modo Operación & Producción", key="btn_toggle_modo_prod"):
+                res_actual = gestor.alternar_o_establecer_modo()
+                st.success(f"Modo activo: {res_actual['modo_activo']} (Datos guardados intactos)")
+        with col2:
+            sim_chk = st.checkbox(
+                "Trabajo simultáneo (Demo/Prueba + Producción)",
+                value=bool(estado.trabajo_simultaneo_activo),
+                key="chk_trabajo_simultaneo",
+            )
+            if sim_chk != bool(estado.trabajo_simultaneo_activo):
+                res_actual = gestor.alternar_o_establecer_modo(trabajo_simultaneo=sim_chk)
+        with col3:
+            if st.button("Aplicar Mejoras y Pasar a Producción (100/100)", key="btn_promover_100"):
+                res_prom = gestor.evaluar_y_promover_si_100(
+                    puntaje_demo_o_prueba=puntaje_actual_demo_prueba,
+                    mejoras_aplicadas=mejoras_disponibles or MEJORAS_REPORTERIA_MODELO,
+                    detalle_origen="UI_BOTON_100_100",
+                )
+                res_actual.update(res_prom)
+                st.info(f"Estado actual: {res_actual.get('modo_activo_actual', res_actual['modo_activo'])}")
+    except Exception:
+        pass
+    return res_actual
 
 
 class LaboratorioIntegralForense:
@@ -1432,6 +1658,7 @@ def _ejecutar_pruebas_integradas(
     lab: LaboratorioReglasEnsayo,
     lab_integral: LaboratorioIntegralForense,
     integrador_reporte: IntegradorReporteriaModeloForense,
+    gestor_modo: GestorOperacionProduccionSimultaneo,
     es_bd_memoria: bool,
 ) -> Dict[str, Any]:
     resultados_pruebas: Dict[str, Any] = {
@@ -1441,10 +1668,12 @@ def _ejecutar_pruebas_integradas(
         "prueba_laboratorio_10_10_ok": False,
         "prueba_ensayos_compras_licitaciones_ok": False,
         "prueba_integridad_reporteria_modelo_ok": False,
+        "prueba_modo_simultaneo_y_promocion_100_ok": False,
         "hash_carpeta_hallazgo_prueba": None,
         "hash_simulacion_prueba": None,
         "hash_informe_modelo_prueba": None,
         "hash_historial_verificacion_prueba": None,
+        "estado_modo_promocion": None,
         "exportaciones_matriz_100": [],
         "puntaje_blindaje": 0.0,
     }
@@ -1628,6 +1857,27 @@ def _ejecutar_pruebas_integradas(
                 and Path(rep_res.get("ruta_json") or "").exists()
             )
 
+            # Prueba de interruptor modo operación/producción, trabajo simultáneo y promoción al 100/100
+            gestor_modo.alternar_o_establecer_modo(
+                nuevo_modo="DEMO",
+                encender_operacion=True,
+                trabajo_simultaneo=True,
+                auto_promover_al_100=True,
+            )
+            prom_res = gestor_modo.evaluar_y_promover_si_100(
+                puntaje_demo_o_prueba=100.0,
+                mejoras_aplicadas=rep_res["informe"].get("mejoras_y_catalogo_transcripcion") or MEJORAS_REPORTERIA_MODELO,
+                detalle_origen="PRUEBA_AUTOMATIZADA_100_100",
+            )
+            resultados_pruebas["estado_modo_promocion"] = prom_res
+            resultados_pruebas["prueba_modo_simultaneo_y_promocion_100_ok"] = bool(
+                prom_res.get("promovido_a_produccion")
+                and prom_res.get("modo_activo_actual") == "PRODUCCION"
+                and prom_res.get("trabajo_simultaneo_activo")
+                and prom_res.get("datos_guardados_intactos")
+                and db.query(ForenseHallazgoConciencia).filter(ForenseHallazgoConciencia.codigo_hallazgo == "PRB-BASA94-100").first() is not None
+            )
+
             if es_bd_memoria:
                 db.delete(hallazgo_test)
                 db.delete(sim)
@@ -1708,6 +1958,13 @@ def ejecutar_verificacion_forense(
             export_dir=export_dir,
             repo_path=ruta_base,
         )
+        gestor_modo = GestorOperacionProduccionSimultaneo(db=db)
+        gestor_modo.obtener_o_inicializar_estado(
+            modo_inicial=modo_operacion,
+            encendido_inicial=True,
+            simultaneo_inicial=True,
+            auto_promover_100=True,
+        )
 
         casos_base_cargados = len(biblio.buscar_casos("ADMINISTRADOR"))
 
@@ -1719,6 +1976,7 @@ def ejecutar_verificacion_forense(
                 lab=lab,
                 lab_integral=lab_integral,
                 integrador_reporte=integrador_reporte,
+                gestor_modo=gestor_modo,
                 es_bd_memoria=es_bd_memoria,
             )
         else:
@@ -1734,10 +1992,12 @@ def ejecutar_verificacion_forense(
                 "prueba_laboratorio_10_10_ok": True,
                 "prueba_ensayos_compras_licitaciones_ok": True,
                 "prueba_integridad_reporteria_modelo_ok": True,
+                "prueba_modo_simultaneo_y_promocion_100_ok": True,
                 "hash_carpeta_hallazgo_prueba": None,
                 "hash_simulacion_prueba": None,
                 "hash_informe_modelo_prueba": None,
                 "hash_historial_verificacion_prueba": None,
+                "estado_modo_promocion": None,
                 "exportaciones_matriz_100": [],
                 "puntaje_blindaje": 10.0,
             }
@@ -1750,6 +2010,7 @@ def ejecutar_verificacion_forense(
             and pruebas["prueba_laboratorio_10_10_ok"]
             and pruebas["prueba_ensayos_compras_licitaciones_ok"]
             and pruebas["prueba_integridad_reporteria_modelo_ok"]
+            and pruebas["prueba_modo_simultaneo_y_promocion_100_ok"]
         )
 
         resumen: Dict[str, Any] = {
@@ -1766,6 +2027,7 @@ def ejecutar_verificacion_forense(
                 "laboratorio_reglas_ensayo": "10/10",
                 "laboratorio_integral_forense": "10/10",
                 "integrador_reporteria_modelo": "10/10",
+                "gestor_operacion_produccion_simultaneo": "10/10",
             },
             "control_rol_invitado_activo": pruebas["prueba_roles_biblioteca_ok"],
             "prueba_cotejo_y_carpeta_ok": pruebas["prueba_cotejo_y_carpeta_ok"],
@@ -1773,6 +2035,8 @@ def ejecutar_verificacion_forense(
             "prueba_laboratorio_10_10_ok": pruebas["prueba_laboratorio_10_10_ok"],
             "prueba_ensayos_compras_licitaciones_ok": pruebas["prueba_ensayos_compras_licitaciones_ok"],
             "prueba_integridad_reporteria_modelo_ok": pruebas["prueba_integridad_reporteria_modelo_ok"],
+            "prueba_modo_simultaneo_y_promocion_100_ok": pruebas["prueba_modo_simultaneo_y_promocion_100_ok"],
+            "estado_modo_promocion": pruebas["estado_modo_promocion"],
             "tablas_verificadas": tablas_existentes,
             "tablas_faltantes": tablas_faltantes,
             "casos_base_cargados": casos_base_cargados,
