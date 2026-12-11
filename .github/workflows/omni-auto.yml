@@ -1,0 +1,37 @@
+name: BASA94 OMNI - Auto Validacion y Despliegue 100/100
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "0 */6 * * *" # Revision autonoma periodica cada 6 horas
+  workflow_dispatch:
+
+jobs:
+  validar-y-preparar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install requests
+
+      - name: Ejecutar validacion autonoma 100/100
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          if [ -f omni_universal.py ]; then
+            python omni_universal.py --path . --online --repo "${{ github.repository }}"
+          elif [ -f auto_update.py ]; then
+            python auto_update.py
+          fi
